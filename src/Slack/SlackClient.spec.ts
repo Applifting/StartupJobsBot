@@ -110,4 +110,22 @@ describe('SlackClient.describeOutcome', () => {
     expect(SlackClient.describeOutcome(mrShark, { status: 'failed', reason: 'x', willRetry: true }).text).toContain('Hodinová kontrola');
     expect(SlackClient.describeOutcome(mrShark, { status: 'failed', reason: 'x' }).text).toContain('ručně');
   });
+  it('says when the offer was picked by similarity', () => {
+    const a = SlackClient.describeOutcome(mrShark, { status: 'placed', offerTitle: 'Webhook dev', guessed: true });
+    expect(a.text).toContain('Pozice vybrána podle podobnosti názvu (StartupJobs: „Vývojář webhooků“)');
+    expect(a.text).toContain('č. 1234');
+  });
+  it('does not promise a retry for an unmatched candidate before the mapping is fixed', () => {
+    const a = SlackClient.describeOutcome(mrShark, { status: 'failed', reason: 'x', willRetry: true, suggestions: [] });
+    expect(a.text).toContain('Po opravě interního názvu ho hodinová kontrola doplní sama.');
+    expect(a.text).not.toContain('zkusí doplnit');
+  });
+});
+
+describe('SlackClient.fileLabel', () => {
+  it('uses the file name from the query, then from the path, then a generic label', () => {
+    expect(SlackClient.fileLabel('https://www.startupjobs.cz/download-file?file=my%20cv.pdf&hash=1', 0)).toBe('my cv.pdf');
+    expect(SlackClient.fileLabel('https://www.startupjobs.cz/uploads/panzralok.png', 0)).toBe('panzralok.png');
+    expect(SlackClient.fileLabel('https://www.startupjobs.cz/download/8f3a2c', 1)).toBe('Příloha 2');
+  });
 });

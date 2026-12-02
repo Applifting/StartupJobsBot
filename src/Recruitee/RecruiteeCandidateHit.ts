@@ -2,6 +2,7 @@
 export interface RecruiteeCandidateHit {
   id: number;
   emails?: string[];
+  phones?: string[];
   createdAt?: string;
   // ids of offers (jobs and talent pools) the candidate is placed in
   offerIds: number[];

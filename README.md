@@ -10,11 +10,16 @@ Recruitee and sends the candidate a confirmation e-mail. See [app.json](./app.js
 1. **Webhook.** Every StartupJobs offer has the bot's `/webhook` URL set. Query parameters become Recruitee tags
    (`/webhook?tag=backend`).
 2. **Matching.** The offer's *internal position name* and then its title are compared, case-insensitively, with each
-   active (published or internal) Recruitee offer: its id, title, slug and tags. The match must be exact.
+   active (published or internal) Recruitee offer: its id, title, slug and tags. An exact match wins. If there is
+   none, emoji, punctuation, spacing, diacritics and case are ignored, and the match counts only when exactly one
+   offer fits.
 3. **Explicit id.** If the internal position name is a number, it is taken as a Recruitee offer id even when that
    offer is not in the active list, for example a talent pool. Closed and archived offers are refused.
    **This is the mapping that survives renaming on either side, so prefer it.**
-4. **Fallback.** If nothing matches, the candidate goes to the offer in `RECRUITEE_FALLBACK_OFFER_ID` (create a
+4. **Similar name.** Still nothing: if one active offer's name is clearly similar to the position and no other
+   comes close, it is used and the Slack message says the offer was picked by similarity. `MATCH_SIMILAR_TITLES=false`
+   turns this off.
+5. **Fallback.** If nothing matches, the candidate goes to the offer in `RECRUITEE_FALLBACK_OFFER_ID` (create a
    dedicated talent pool for it) and Slack gets a notice saying which StartupJobs offer needs its internal name fixed.
    Without the variable such candidates do not reach Recruitee.
 

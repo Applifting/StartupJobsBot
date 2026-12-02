@@ -14,9 +14,24 @@ describe('CandidateProcessor', () => {
     processor = new CandidateProcessor(slackMock, recruiteeMock);
   });
 
-  it('throws an error when no offer is matched', async () => {
+  it('explains an unmatched candidate in the Slack message instead of raising a second alert', async () => {
     recruiteeMock.offers = [UXDesignerOffer];
-    await expect(processor.process(mrShark)).rejects.toThrow();
+    await expect(processor.process(mrShark)).resolves.toBeUndefined();
+    expect(recruiteeMock.created).toHaveLength(0);
+    expect(slackMock.outcomes[0]!.status).toBe('failed');
+  });
+
+  it('throws on an unmatched candidate when there is no Slack to explain it', async () => {
+    recruiteeMock.offers = [UXDesignerOffer];
+    processor = new CandidateProcessor(undefined, recruiteeMock);
+    await expect(processor.process(mrShark)).rejects.toThrow('Unable to match');
+  });
+
+  it('uses a clearly similar offer and tells Slack it was a guess', async () => {
+    recruiteeMock.offers = [UXDesignerOffer, { id: 7, title: 'Vývojář webhooků (senior)', slug: 'webhook-senior', status: 'published' }];
+    await processor.process({ ...mrShark, internalPositionName: 'nic' });
+    expect(recruiteeMock.created[0].offerId).toBe(7);
+    expect(slackMock.outcomes[0]).toMatchObject({ status: 'placed', guessed: true });
   });
 
   it('processes candidate and sends it to slack and recruitee', async () => {
@@ -27,7 +42,7 @@ describe('CandidateProcessor', () => {
   });
 
   it('puts an unmatched candidate into the fallback offer and says so in the candidate message', async () => {
-    recruiteeMock.offers = [UXDesignerOffer, { id: 7, title: 'Vývojář webhooků senior', slug: 'webhook-senior', status: 'published' }];
+    recruiteeMock.offers = [UXDesignerOffer, { id: 7, title: 'Vývojář backendu', slug: 'backend', status: 'published' }];
     processor = new CandidateProcessor(slackMock, recruiteeMock, undefined, { fallbackOfferId: 999 });
     await processor.process({ ...mrShark, internalPositionName: 'nic' }, { tag: 'backend' });
     expect(recruiteeMock.created[0].offerId).toBe(999);
@@ -42,7 +57,7 @@ describe('CandidateProcessor', () => {
     processor = new CandidateProcessor(slackMock, recruiteeMock, undefined, { fallbackOfferId: 999 });
     await processor.process(mrShark);
     expect(recruiteeMock.created[0].offerId).toBe(webhookDevOffer.id);
-    expect(slackMock.outcomes[0]).toMatchObject({ status: 'placed', offerTitle: 'Vývojář webhooků' });
+    expect(slackMock.outcomes[0]).toMatchObject({ status: 'placed', offerTitle: 'Vývojář webhooků', guessed: false });
   });
 
   it('still announces the candidate on Slack when Recruitee fails, without leaking the error, and rethrows', async () => {
@@ -55,7 +70,8 @@ describe('CandidateProcessor', () => {
 
   it('reports an unmatched candidate as failed, with suggestions, when there is no fallback', async () => {
     recruiteeMock.offers = [UXDesignerOffer];
-    await expect(processor.process({ ...mrShark, position: 'UX Designer senior', internalPositionName: 'nic' })).rejects.toThrow('Unable to match');
+    await processor.process({ ...mrShark, position: 'UX Researcher', internalPositionName: 'nic' });
+    expect(recruiteeMock.created).toHaveLength(0);
     expect(slackMock.outcomes[0]!.status).toBe('failed');
     expect(slackMock.outcomes[0]!.suggestions).toEqual([expect.objectContaining({ id: UXDesignerOffer.id })]);
   });

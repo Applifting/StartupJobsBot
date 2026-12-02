@@ -178,7 +178,8 @@ export class RecruiteeClient implements IRecruiteeClient {
       ...this.requestConfig,
       params: {
         filters_json: JSON.stringify([{ field: 'all', query: wanted }]),
-        limit: 50,
+        // A staff address is mentioned on many profiles, so read well past the first page of hits
+        limit: 500,
         page: 1,
       },
     });
@@ -202,10 +203,43 @@ export class RecruiteeClient implements IRecruiteeClient {
     return {
       id: hit.id,
       emails: Array.isArray(hit.emails) ? hit.emails.map(String) : undefined,
+      phones: Array.isArray(hit.phones) ? hit.phones.map(String) : undefined,
       createdAt: hit.created_at,
       // Search hits nest the offer (placements[].offer.id), the create response is flat (placements[].offer_id)
       offerIds: (hit.placements || []).map((p: any) => p.offer?.id ?? p.offer_id).filter((id: any) => typeof id === 'number'),
     };
+  }
+
+  /** Digits of a phone number without the country prefix, or undefined when too short to identify anyone. */
+  public static nationalDigits(phone: string): string | undefined {
+    const digits = (phone || '').replace(/\D/g, '');
+    return digits.length >= 9 ? digits.slice(-9) : undefined;
+  }
+
+  public async findCandidatesByPhone(phone: string): Promise<RecruiteeCandidateHit[]> {
+    const wanted = RecruiteeClient.nationalDigits(phone);
+    if (!wanted) {
+      return [];
+    }
+    // Profiles store phones as typed ("+420 607 111 222", "607111222"...), and the search is full-text,
+    // so ask in the common spellings and then compare digits.
+    const spaced = wanted.replace(/(\d{3})(?=\d)/g, '$1 ');
+    const queries = Array.from(new Set([phone.trim(), phone.replace(/[^\d+]/g, ''), wanted, spaced]));
+    const found = new Map<number, RecruiteeCandidateHit>();
+    for (const query of queries) {
+      const response = await axios.get(`${this.baseUrl}/search/new/candidates`, {
+        ...this.requestConfig,
+        params: { filters_json: JSON.stringify([{ field: 'all', query }]), limit: 100, page: 1 },
+      });
+      const hits: any[] = response.data?.hits;
+      if (!Array.isArray(hits)) {
+        throw new Error('Unexpected response from Recruitee candidate search: no "hits" array');
+      }
+      hits
+        .filter((hit) => Array.isArray(hit.phones) && hit.phones.some((p: any) => RecruiteeClient.nationalDigits(String(p)) === wanted))
+        .forEach((hit) => found.set(hit.id, RecruiteeClient.toHit(hit)));
+    }
+    return Array.from(found.values());
   }
 
   public async attachRemoteFile(candidateId: number, fileUrl: string): Promise<void> {

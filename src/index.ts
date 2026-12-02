@@ -23,6 +23,7 @@ const recruitee = config.recruitee && new RecruiteeClient(config.recruitee);
 const email = config.gmail && new GmailClient(config.gmail);
 const processor = new CandidateProcessor(slack, recruitee, email, {
   fallbackOfferId: config.recruitee?.fallbackOfferId,
+  matchSimilarTitles: config.recruitee?.matchSimilarTitles,
   reconcilerImports: !!config.startupJobsApi && config.reconciler.intervalMinutes > 0 && !config.reconciler.dryRun,
 });
 const healthCheck = new HealthCheck(slack, recruitee);
@@ -55,7 +56,7 @@ server.start();
 
 const fallbackOfferId = config.recruitee?.fallbackOfferId;
 const startupJobsApi = config.startupJobsApi && new StartupJobsApiClient(config.startupJobsApi);
-const resolver = recruitee && new OfferResolver(recruitee, fallbackOfferId);
+const resolver = recruitee && new OfferResolver(recruitee, fallbackOfferId, config.recruitee?.matchSimilarTitles);
 const reconciler = recruitee && resolver && startupJobsApi && new Reconciler(startupJobsApi, recruitee, resolver, config.reconciler);
 const offerCheck = recruitee && resolver && startupJobsApi && new OfferCheck(startupJobsApi, recruitee, resolver, !!fallbackOfferId);
 const fallbackReminder =

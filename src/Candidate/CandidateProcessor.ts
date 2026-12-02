@@ -13,6 +13,8 @@ import { RecruiteeOffer } from '../Recruitee/RecruiteeOffer';
 export interface CandidateProcessorOptions {
   // Recruitee offer (ideally a talent pool) for candidates that cannot be matched to any offer
   fallbackOfferId?: number;
+  // Accept a single clearly similar offer name when nothing matches exactly (default true)
+  matchSimilarTitles?: boolean;
   // Whether a reconciler is running that will pick up candidates this processor failed to create
   reconcilerImports?: boolean;
 }
@@ -37,7 +39,7 @@ export class CandidateProcessor {
       throw new Error('Neither Slack, Recruitee, or Email are enabled. Aborting');
     }
     if (this.recruitee) {
-      this.resolver = new OfferResolver(this.recruitee, options.fallbackOfferId);
+      this.resolver = new OfferResolver(this.recruitee, options.fallbackOfferId, options.matchSimilarTitles ?? true);
     }
   }
 
@@ -51,6 +53,7 @@ export class CandidateProcessor {
     let recruiteeResponse: AxiosResponse<any> | undefined;
     let outcome: RecruiteeOutcome | undefined;
     let failure: unknown;
+    let slackDelivered = false;
     if (this.recruitee && this.resolver) {
       try {
         const result = await this.sendToRecruitee(payload, tags);
@@ -72,6 +75,7 @@ export class CandidateProcessor {
       const shown = payload.gdpr_accepted ? payload : new CandidateAnonymizer().anonymize(payload);
       try {
         await this.slack.sendCandidateToSlack(shown, outcome);
+        slackDelivered = true;
       } catch (e) {
         // A Slack outage must not cost the candidate their confirmation e-mail
         failure = failure ?? e;
@@ -80,6 +84,11 @@ export class CandidateProcessor {
 
     if (this.email && recruiteeResponse) {
       await this.email.sendCandidateEmail(payload, recruiteeResponse);
+    }
+    if (failure instanceof UnmatchedError && slackDelivered) {
+      // The candidate's Slack message already says what is wrong and how to fix it; a second, technical alert adds nothing
+      console.log(failure.message);
+      return;
     }
     if (failure) {
       throw failure;
@@ -115,6 +124,7 @@ export class CandidateProcessor {
       outcome: {
         status: fallback ? 'fallback' : 'placed',
         offerTitle: resolution.title,
+        guessed: resolution.how === 'similar',
         candidateUrl: candidate?.adminapp_url,
         suggestions: fallback ? suggestOffers([payload.position, payload.internalPositionName], offers) : undefined,
       },

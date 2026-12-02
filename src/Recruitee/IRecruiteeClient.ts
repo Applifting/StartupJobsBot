@@ -13,6 +13,11 @@ export interface IRecruiteeClient {
   getOfferById(offerId: number): Promise<RecruiteeOffer | undefined>;
   /** Candidates already in Recruitee with this e-mail. Throws when the search fails. */
   findCandidatesByEmail(email: string): Promise<RecruiteeCandidateHit[]>;
+  /**
+   * Candidates already in Recruitee with this phone number, whatever its formatting.
+   * For profiles that have no e-mail. Throws when the search fails.
+   */
+  findCandidatesByPhone(phone: string): Promise<RecruiteeCandidateHit[]>;
   /** Attaches a file, given by URL, to an existing candidate. */
   attachRemoteFile(candidateId: number, fileUrl: string): Promise<void>;
   /** Candidates placed in one offer, oldest first. `kind` picks the search filter. */

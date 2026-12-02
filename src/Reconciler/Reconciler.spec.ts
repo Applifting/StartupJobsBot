@@ -102,6 +102,20 @@ describe('Reconciler', () => {
     expect(report!.present).toBe(1);
   });
 
+  it('recognises a profile without e-mail by its phone number', async () => {
+    recruitee.existingByPhone['111222333'] = [{ id: 7, offerIds: [webhookDevOffer.id], createdAt: '2026-11-20T09:01:00Z' }];
+    const report = await reconciler().run({ now: NOW });
+    expect(recruitee.created).toHaveLength(0);
+    expect(report!.present).toBe(1);
+  });
+
+  it('flags for review a phone match known only from an older application', async () => {
+    recruitee.existingByPhone['111222333'] = [{ id: 7, offerIds: [UXDesignerOffer.id], createdAt: '2024-03-01T09:00:00Z' }];
+    const report = await reconciler().run({ now: NOW });
+    expect(recruitee.created).toHaveLength(0);
+    expect(report!.needsReview[0].recruiteeCandidateId).toBe(7);
+  });
+
   it('does not import when the Recruitee search fails', async () => {
     recruitee.searchError = new Error('search is down');
     const report = await reconciler().run({ now: NOW });

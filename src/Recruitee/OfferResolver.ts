@@ -1,6 +1,12 @@
 import { CandidateMatcher, Matchable } from './CandidateMatcher';
 import { IRecruiteeClient } from './IRecruiteeClient';
 import { DEAD_OFFER_STATUSES, RecruiteeOffer } from './RecruiteeOffer';
+import { suggestOffers } from './OfferSuggester';
+
+// A near-match is accepted only when it is this similar and this far ahead of the runner-up.
+// Scores come from OfferSuggester: share of common words, plus 0.3 when one name contains the other.
+const SIMILAR_MIN_SCORE = 0.9;
+const SIMILAR_MIN_LEAD = 0.25;
 
 export interface OfferResolution {
   offerId: number;
@@ -10,6 +16,11 @@ export interface OfferResolution {
    * fallback    - nothing matched, the configured fallback offer is used
    */
   via: 'match' | 'explicit-id' | 'fallback';
+  /**
+   * How a 'match' was made: exact text or id; text equal after ignoring emoji, punctuation, spacing and diacritics;
+   * or the single offer with a clearly similar name. A 'similar' match is a guess and is shown as one.
+   */
+  how?: 'exact' | 'normalized' | 'similar';
   // Title of the offer, when known
   title?: string;
   // True when the link is the Recruitee offer id written in the internal position name, i.e. it survives renaming
@@ -23,17 +34,23 @@ export interface OfferResolution {
 export class OfferResolver {
   private matcher = new CandidateMatcher();
 
-  constructor(private recruitee: IRecruiteeClient, private fallbackOfferId?: number) {}
+  constructor(private recruitee: IRecruiteeClient, private fallbackOfferId?: number, private matchSimilar = true) {}
 
   public async resolve(
     candidate: Matchable,
     activeOffers?: RecruiteeOffer[]
   ): Promise<OfferResolution | undefined> {
     const offers = activeOffers ?? (await this.recruitee.getOffers());
-    const matched = this.matcher.matchCandidateToOfferId(candidate, offers);
+    const matched = this.matcher.matchCandidate(candidate, offers);
     const explicitId = CandidateMatcher.explicitOfferId(candidate);
     if (matched) {
-      return { offerId: matched, via: 'match', title: offers.find((o) => o.id === matched)?.title, byId: matched === explicitId };
+      return {
+        offerId: matched.offerId,
+        via: 'match',
+        how: matched.how,
+        title: offers.find((o) => o.id === matched.offerId)?.title,
+        byId: matched.offerId === explicitId,
+      };
     }
 
     if (explicitId) {
@@ -43,9 +60,26 @@ export class OfferResolver {
       }
     }
 
+    const similar = this.matchSimilar ? OfferResolver.clearlySimilar(candidate, offers) : undefined;
+    if (similar) {
+      return { offerId: similar.id, via: 'match', how: 'similar', title: similar.title, byId: false };
+    }
+
     if (this.fallbackOfferId) {
       return { offerId: this.fallbackOfferId, via: 'fallback' };
     }
     return undefined;
+  }
+
+  /** The one active offer whose name is nearly the candidate's position, or undefined when there is no clear winner. */
+  private static clearlySimilar(candidate: Matchable, offers: RecruiteeOffer[]): { id: number; title: string } | undefined {
+    const [best, runnerUp] = suggestOffers([candidate.position, ...(candidate.positionAliases || []), candidate.internalPositionName], offers, 2);
+    if (!best || best.score < SIMILAR_MIN_SCORE) {
+      return undefined;
+    }
+    if (runnerUp && best.score - runnerUp.score < SIMILAR_MIN_LEAD) {
+      return undefined;
+    }
+    return best;
   }
 }

@@ -72,6 +72,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * Run with a long lookback, it is also the backfill.
  *
  * It never creates a candidate when it cannot tell whether the person already is in Recruitee.
+ * A person counts as already there when a profile has their e-mail or, failing that, their phone number.
  */
 export class Reconciler {
   // Applications already confirmed present or imported by this process, to save API calls between runs
@@ -165,7 +166,11 @@ export class Reconciler {
     item.offerId = resolution?.offerId;
     item.via = resolution?.via;
 
-    const hits = await this.recruitee.findCandidatesByEmail(application.email);
+    let hits = await this.recruitee.findCandidatesByEmail(application.email);
+    if (hits.length === 0 && application.phone) {
+      // A profile can lack the e-mail the person applied with. Recruitee itself treats a matching phone as a duplicate.
+      hits = await this.recruitee.findCandidatesByPhone(application.phone);
+    }
     if (hits.length > 0) {
       const inTargetOffer = !!resolution && hits.some((h) => h.offerIds.includes(resolution.offerId));
       const addedAroundApplication =

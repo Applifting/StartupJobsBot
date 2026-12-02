@@ -54,7 +54,11 @@ export class SlackClient implements ISlackClient, IErrorReporter {
         fallback: 'V Recruitee',
         color: '#73C37C',
         title: 'Recruitee :white_check_mark:',
-        text: `Uložen k pozici *${outcome.offerTitle || '?'}*.${profile}`,
+        text:
+          `Uložen k pozici *${outcome.offerTitle || '?'}*.${profile}` +
+          (outcome.guessed
+            ? `\nPozice vybrána podle podobnosti názvu (StartupJobs: „${candidate.position}“). Pokud nesedí, kandidáta přesuňte.${fix}`
+            : ''),
       };
     }
     if (outcome.status === 'fallback') {
@@ -65,7 +69,15 @@ export class SlackClient implements ISlackClient, IErrorReporter {
         text: `Pozici se nepodařilo spárovat, kandidát je v záložním talent poolu.${profile}${fix}${closest}`,
       };
     }
-    const retry = outcome.willRetry ? ' Hodinová kontrola ho zkusí doplnit.' : ' Je potřeba ho přidat ručně.';
+    // An unmatched candidate cannot be retried successfully until somebody fixes the mapping
+    const unmatched = outcome.suggestions !== undefined;
+    const retry = unmatched
+      ? outcome.willRetry
+        ? ' Po opravě interního názvu ho hodinová kontrola doplní sama.'
+        : ' Po opravě interního názvu je potřeba ho přidat ručně.'
+      : outcome.willRetry
+      ? ' Hodinová kontrola ho zkusí doplnit.'
+      : ' Je potřeba ho přidat ručně.';
     return {
       fallback: 'Do Recruitee se nedostal',
       color: '#FF0000',
@@ -98,12 +110,27 @@ export class SlackClient implements ISlackClient, IErrorReporter {
     return axios.post(this.config.webhookUrl, slackPayload);
   }
 
+  /** A readable name for an attachment link: the file name when the URL carries one, otherwise "Příloha N". */
+  public static fileLabel(fileUrl: string, index: number): string {
+    try {
+      const parsed = url.parse(fileUrl, true);
+      const fromQuery = parsed.query?.file;
+      const fromPath = (parsed.pathname || '').split('/').pop() || '';
+      const name = typeof fromQuery === 'string' && fromQuery ? fromQuery : /\.[a-z0-9]{2,5}$/i.test(fromPath) ? fromPath : '';
+      if (name) {
+        return decodeURIComponent(name);
+      }
+    } catch (e) {
+      // fall through to the generic label
+    }
+    return `Příloha ${index + 1}`;
+  }
+
   public static assembleLinks(candidate: StartupJobsPayload): string {
     const links: string[] = [];
     if (candidate.files) {
-      candidate.files.map((f) => {
-        const name = decodeURIComponent(<string>url.parse(f, true).query!.file);
-        links.push(`<${f}|${name}>`);
+      candidate.files.forEach((f, index) => {
+        links.push(`<${f}|${SlackClient.fileLabel(f, index)}>`);
       });
     }
     if (candidate.linkedin) {

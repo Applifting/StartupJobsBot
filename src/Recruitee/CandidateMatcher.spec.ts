@@ -72,4 +72,30 @@ describe('CandidateMatcher', () => {
       expect(CandidateMatcher.explicitOfferId({ position: 'x', internalPositionName: 'JOB1' })).toBeUndefined();
     });
   });
+
+  describe('Cosmetic differences', () => {
+    const offer = { id: 5, title: '🤖Software Engineer (AI-native)', slug: 'software-engineer', status: 'published' };
+    it('normalizes names', () => {
+      expect(CandidateMatcher.normalize('🤖 Software Engineer (AI-native)')).toEqual('software engineer ai native');
+      expect(CandidateMatcher.normalize('  Vývojář   webhooků! ')).toEqual('vyvojar webhooku');
+      expect(CandidateMatcher.normalize('🤖')).toEqual('');
+    });
+    it('matches despite an emoji, a space or brackets', () => {
+      expect(matcher.matchCandidate({ position: '🤖 Software Engineer (AI-native)', internalPositionName: null }, [UXDesignerOffer, offer])).toEqual({
+        offerId: 5,
+        how: 'normalized',
+      });
+    });
+    it('matches a title against a slug', () => {
+      expect(matcher.matchCandidateToOfferId({ position: 'Webhook Developer', internalPositionName: null }, [webhookDevOffer])).toEqual(1);
+    });
+    it('prefers an exact match on the title over a normalized match on the internal name', () => {
+      const other = { id: 6, title: 'JOB-1', slug: 'job', status: 'published' };
+      expect(matcher.matchCandidate({ ...mrShark, internalPositionName: 'job 1' }, [other, webhookDevOffer])).toEqual({ offerId: 1, how: 'exact' });
+    });
+    it('matches nothing when two active offers look the same', () => {
+      const twin = { ...offer, id: 6, title: 'Software Engineer AI native' };
+      expect(matcher.matchCandidate({ position: 'software engineer (ai-native)', internalPositionName: null }, [offer, twin])).toBeUndefined();
+    });
+  });
 });

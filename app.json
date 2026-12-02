@@ -24,6 +24,11 @@
       "description": "Numeric id of the Recruitee offer (ideally a dedicated talent pool) that receives candidates who cannot be matched to any active offer. Without it such candidates do not reach Recruitee. Run 'yarn offers' or open the talent pool in Recruitee to find the id.",
       "required": false
     },
+    "MATCH_SIMILAR_TITLES": {
+      "description": "When nothing matches exactly, accept the single Recruitee offer whose name is clearly similar to the position (the Slack message says it was a guess). Set to 'false' to turn it off.",
+      "value": "true",
+      "required": false
+    },
     "STARTUPJOBS_API_TOKEN": {
       "description": "StartupJobs company API token. Enables the reconciler, which periodically pulls applications from StartupJobs and imports those missing in Recruitee.",
       "required": false

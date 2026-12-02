@@ -22,6 +22,8 @@ export class MockRecruiteeClient implements IRecruiteeClient {
   public offersById: RecruiteeOffer[] = [];
   // Existing candidates by e-mail
   public existing: { [email: string]: RecruiteeCandidateHit[] } = {};
+  // Existing candidates by the last nine digits of their phone
+  public existingByPhone: { [digits: string]: RecruiteeCandidateHit[] } = {};
   public searchError: Error | undefined;
   public createError: Error | undefined;
   public attachError: Error | undefined;
@@ -49,6 +51,13 @@ export class MockRecruiteeClient implements IRecruiteeClient {
 
   async getOfferById(offerId: number): Promise<RecruiteeOffer | undefined> {
     return [...this.offers, ...this.offersById].find((o) => o.id === offerId);
+  }
+
+  async findCandidatesByPhone(phone: string): Promise<RecruiteeCandidateHit[]> {
+    if (this.searchError) {
+      throw this.searchError;
+    }
+    return this.existingByPhone[phone.replace(/\D/g, '').slice(-9)] || [];
   }
 
   async attachRemoteFile(candidateId: number, fileUrl: string): Promise<void> {

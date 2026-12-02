@@ -6,6 +6,8 @@ import { SlackIntegrationCheckResult } from './SlackIntegrationCheckResult';
 export interface RecruiteeOutcome {
   status: 'placed' | 'fallback' | 'failed';
   offerTitle?: string;
+  // The offer was picked because its name is clearly similar, not because it matched
+  guessed?: boolean;
   // Link to the candidate's profile in Recruitee
   candidateUrl?: string;
   // For 'failed': a reason safe to show, without personal data or secrets

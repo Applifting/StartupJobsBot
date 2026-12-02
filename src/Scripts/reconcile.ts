@@ -35,7 +35,7 @@ const main = async () => {
   const reconciler = new Reconciler(
     new StartupJobsApiClient(config.startupJobsApi),
     recruitee,
-    new OfferResolver(recruitee, config.recruitee.fallbackOfferId),
+    new OfferResolver(recruitee, config.recruitee.fallbackOfferId, config.recruitee.matchSimilarTitles),
     config.reconciler
   );
   const report = await reconciler.run({

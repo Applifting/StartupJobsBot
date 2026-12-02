@@ -72,17 +72,19 @@ describe('OfferCheck', () => {
       [
         { id: 'a', names: ['Product Manager'], internalName: '101' },
         { id: 'b', names: ['Tester'], internalName: 'qa' },
-        { id: 'c', names: ['Produktový manažer', 'Product Manager senior'], internalName: 'product', url: 'https://sj/nabidka/1' },
+        { id: 'c', names: ['Produktový lead', 'Product Lead'], internalName: 'product', url: 'https://sj/nabidka/1' },
+        { id: 'd', names: ['Product Manager (m/f/d)'], internalName: 'pm-2026' },
       ],
       999
     );
     const result = await c.run();
-    expect(result.checked).toBe(3);
-    expect(result.fragile.map((i) => i.name)).toEqual(['Tester']);
-    expect(result.broken.map((i) => i.name)).toEqual(['Produktový manažer']);
+    expect(result.checked).toBe(4);
+    // 'd' resolves only by similarity of its name, which is as fragile as a text match
+    expect(result.fragile.map((i) => i.name)).toEqual(['Tester', 'Product Manager (m/f/d)']);
+    expect(result.broken.map((i) => i.name)).toEqual(['Produktový lead']);
     const text = c.formatBroken(result)!;
-    expect(text).toContain('1 z 3');
-    expect(text).toContain('<https://sj/nabidka/1|Produktový manažer>');
+    expect(text).toContain('1 z 4');
+    expect(text).toContain('<https://sj/nabidka/1|Produktový lead>');
     expect(text).toContain('Product Manager (ID 101)');
     expect(text).toContain('záložním talent poolu');
     expect(OfferCheck.formatFragile(result)).toContain('QA Engineer (ID 102)');

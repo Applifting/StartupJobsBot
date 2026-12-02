@@ -49,6 +49,7 @@ export const getConfig = (): Config => {
       accessToken: recruiteeAccessToken,
       companyDomain: recruiteeDomain,
       fallbackOfferId: positiveInt(process.env.RECRUITEE_FALLBACK_OFFER_ID, 0) || undefined,
+      matchSimilarTitles: process.env.MATCH_SIMILAR_TITLES !== 'false',
     };
   }
 
